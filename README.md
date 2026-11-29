@@ -49,6 +49,45 @@ The full datasets are also exposed as resources: `ashar://travel.json` and `asha
 Set `MONGODB_URI` (the Atlas connection string) wherever the server runs. Without it, `ask_notes`
 returns a "not configured" message and every other tool works as before.
 
+## Tracing (OpenTelemetry)
+
+The server can send [OpenTelemetry](https://opentelemetry.io) traces, so every request shows up as a
+timeline in a tracing backend such as Grafana Cloud. It's off unless configured; see `telemetry.py`.
+
+Each HTTP request becomes one trace:
+
+```
+POST /mcp                      HTTP server span (ASGI instrumentation)
+└─ tools/call ask_notes        MCP span, created by FastMCP itself (gen_ai.tool.name, mcp.method.name)
+   └─ notes.vector_search      custom span around the Atlas query (hits, top score)
+      └─ aggregate             MongoDB span (pymongo instrumentation; query contents not recorded)
+```
+
+`ask_notes` also tags its span with `notes.cache_hit`, `notes.folder`, `notes.results` and
+`notes.rate_limited`, and marks it failed (`error.type`) when the search errors. The question text is
+not recorded, only its length.
+
+**Send traces to Grafana Cloud (free tier):**
+
+1. In Grafana Cloud, open your stack → **Connections → OpenTelemetry (OTLP)** → **Configure**, and
+   generate a token. It shows the endpoint and an `OTEL_EXPORTER_OTLP_HEADERS` value.
+2. Set these on the Vercel project (Settings → Environment Variables), then redeploy:
+
+   | Variable | Value |
+   |---|---|
+   | `OTEL_EXPORTER_OTLP_ENDPOINT` | e.g. `https://otlp-gateway-prod-us-east-0.grafana.net/otlp` |
+   | `OTEL_EXPORTER_OTLP_HEADERS` | `Authorization=Basic%20<token from Grafana>` |
+   | `OTEL_SERVICE_NAME` | optional, defaults to `ashar-mcp` |
+
+3. Call a tool or two, then open **Explore → Tempo** (or **Drilldown → Traces**) and pick the
+   `ashar-mcp` service.
+
+Spans are flushed at the end of every request, because a serverless function can be frozen as soon as it
+responds. That adds a short export call after each request.
+
+**See spans locally without a backend:** `OTEL_TRACES_EXPORTER=console .venv/bin/python server.py` prints
+each span to stderr as JSON.
+
 ## Run locally
 
 ```bash
@@ -123,6 +162,7 @@ the release with generated notes. Pull requests run the same smoke test in `.git
 
 ```
 server.py                  FastMCP server: tools, resources, ASGI `app` (GET / = info, everything else = MCP)
+telemetry.py               OpenTelemetry setup (off unless OTEL_* env vars are set)
 api/index.py               Alternate entrypoint (re-exports `app`)
 data/*.json                Generated data
 scripts/export-data.mjs    Regenerates data/ from the site repos

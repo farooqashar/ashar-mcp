@@ -1,2 +1,7 @@
 fastmcp==4.1.4
 pymongo==4.20.0
+# Tracing (off unless OTEL_* env vars are set, see telemetry.py)
+opentelemetry-sdk==1.45.2
+opentelemetry-exporter-otlp-proto-http==1.45.2
+opentelemetry-instrumentation-asgi==0.66b2
+opentelemetry-instrumentation-pymongo==0.66b2

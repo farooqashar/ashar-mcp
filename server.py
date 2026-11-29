@@ -21,9 +21,17 @@ from pathlib import Path
 from typing import Annotated, Any
 
 from fastmcp import FastMCP
+from opentelemetry import trace
+from opentelemetry.trace import Status, StatusCode
 from pydantic import Field
 
+import telemetry
+
 __version__ = "1.0.0"
+
+# Tracing is off unless OTEL_* environment variables are set (see telemetry.py).
+telemetry.setup(__version__)
+tracer = trace.get_tracer("ashar-mcp", __version__)
 
 DATA_DIR = Path(__file__).parent / "data"
 TRAVEL_SITE = "https://ashar-travel.vercel.app"
@@ -571,7 +579,11 @@ def ask_notes(
     he saved about AI agents, companies and products, infra/DevOps, things he's reading, NYC
     and curiosities. Returns the most relevant passages with their note titles, source URLs
     and links, so you can answer from them and cite which notes you used."""
+    # FastMCP already opened a span for this tool call; these attributes go on it.
+    # The question itself isn't recorded, only its length.
+    span = trace.get_current_span()
     question = question.strip()
+    span.set_attributes({"notes.question_length": len(question), "notes.limit": limit})
     if not question:
         return {"error": "question is empty.", "results": []}
     if len(question) > QUESTION_MAX_CHARS:
@@ -591,11 +603,13 @@ def ask_notes(
         cached = _notes_cache.get(key)
         if cached and cached[0] > now:
             _notes_cache.move_to_end(key)
+            span.set_attributes({"notes.cache_hit": True, "notes.results": len(cached[1])})
             return {"question": question, "results": cached[1]}
         _notes_cache.pop(key, None)
         while _notes_calls and _notes_calls[0] <= now - 60:
             _notes_calls.popleft()
         if len(_notes_calls) >= NOTES_CALLS_PER_MINUTE:
+            span.set_attribute("notes.rate_limited", True)
             return {"error": "Notes search is busy. Try again in a minute.", "results": []}
         _notes_calls.append(now)
 
@@ -608,18 +622,30 @@ def ask_notes(
     }
     if match:
         search["filter"] = {"folder": {"$eq": match}}
+    span.set_attributes({"notes.cache_hit": False, "notes.folder": match or "all"})
 
     try:
-        coll = _notes()  # inside the try: a malformed MONGODB_URI raises here
-        hits = list(coll.aggregate([
-            {"$vectorSearch": search},
-            {"$project": {"_id": 0, "path": 1, "title": 1, "folder": 1, "heading": 1,
-                          "source": 1, "tags": 1, "text": 1, "score": {"$meta": "vectorSearchScore"}}},
-        ]))
+        # Our own span, so the trace shows how much of the tool call is the Atlas round trip.
+        with tracer.start_as_current_span("notes.vector_search", attributes={
+            "db.system.name": "mongodb", "db.collection.name": NOTES_COLLECTION,
+            "notes.num_candidates": search["numCandidates"],
+        }) as search_span:
+            coll = _notes()  # inside the try: a malformed MONGODB_URI raises here
+            hits = list(coll.aggregate([
+                {"$vectorSearch": search},
+                {"$project": {"_id": 0, "path": 1, "title": 1, "folder": 1, "heading": 1,
+                              "source": 1, "tags": 1, "text": 1, "score": {"$meta": "vectorSearchScore"}}},
+            ]))
+            search_span.set_attribute("notes.hits", len(hits))
+            if hits:
+                search_span.set_attribute("notes.top_score", round(hits[0].get("score", 0), 3))
     except Exception as e:  # bad URI, network, timeout, auth, index still building, rate limit
         # The message can hold cluster host names and server error documents: log it, don't return it.
         print(f"ask_notes: {type(e).__name__}: {e}", file=sys.stderr)
         kind = type(e).__name__
+        # The tool returns an error result rather than raising, so mark its span failed by hand.
+        span.set_status(Status(StatusCode.ERROR, kind))
+        span.set_attribute("error.type", kind)
         if getattr(e, "timeout", False):  # pymongo marks timeout errors with .timeout
             return {"error": f"Notes search timed out ({kind}). Try again later.", "results": []}
         return {"error": f"Notes search failed ({kind}). Try again later.", "results": []}
@@ -645,6 +671,7 @@ def ask_notes(
         _notes_cache.move_to_end(key)
         while len(_notes_cache) > NOTES_CACHE_SIZE:
             _notes_cache.popitem(last=False)
+    span.set_attribute("notes.results", len(results))
     return {"question": question, "results": results}
 
 
@@ -677,7 +704,7 @@ _INFO = json.dumps(
 ).encode()
 
 
-async def app(scope, receive, send):
+async def _app(scope, receive, send):
     """ASGI entrypoint (Vercel, uvicorn). GET / returns a small JSON description.
     Every other path goes to the MCP endpoint, so /mcp, /mcp/ and whatever path a
     host rewrites to all work."""
@@ -691,6 +718,10 @@ async def app(scope, receive, send):
         if path != "/mcp":
             scope = {**scope, "path": "/mcp", "raw_path": b"/mcp"}
     await mcp_app(scope, receive, send)
+
+
+# With tracing on, every HTTP request becomes a trace (and is flushed before it ends).
+app = telemetry.wrap(_app)
 
 
 if __name__ == "__main__":
