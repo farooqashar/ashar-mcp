@@ -138,6 +138,41 @@ async def check_city_aliases(client: Client) -> None:
         server.TRAVEL["trips"].remove(fake)
 
 
+async def check_trackers(client: Client) -> None:
+    """Every US state and continent the trackers list as done is visited, with a us_state or
+    continent match; postal codes work; remaining ones aren't; "Africa" is not South Africa."""
+    for tracker, kind in [("us-states", "us_state"), ("continents", "continent")]:
+        done = (await call(client, "get_tracker", {"tracker_id": tracker}))["done"]
+        assert done, f"{tracker} tracker has no done items"
+        for label in done:
+            name = label.split(",")[0]
+            res = await call(client, "has_visited", {"place": name})
+            hits = [m for m in res["matches"] if m["type"] == kind and m["name"] == name]
+            assert res["visited"] and hits, f"has_visited({name!r}): {res['matches']}"
+
+    texas = await call(client, "has_visited", {"place": "TX"})
+    assert {"type": "us_state", "name": "Texas", "visited": True} in texas["matches"], texas["matches"]
+
+    ca = await call(client, "has_visited", {"place": "CA"})
+    kinds = {(m["type"], m["name"]) for m in ca["matches"]}
+    assert {("country", "Canada"), ("us_state", "California")} <= kinds, ca["matches"]
+
+    georgia = await call(client, "has_visited", {"place": "Georgia"})
+    readings = {(m["type"], m["name"], m["visited"]) for m in georgia["matches"]}
+    assert georgia["visited"] and readings == {("us_state", "Georgia", True), ("country", "Georgia", False)}, georgia
+    assert [m.get("code") for m in georgia["matches"] if m["type"] == "country"] == ["GE"], georgia
+
+    africa = await call(client, "has_visited", {"place": "Africa"})
+    assert [(m["type"], m["name"]) for m in africa["matches"]] == [("continent", "Africa")], africa["matches"]
+
+    for place in ("Alaska", "Antarctica", "Oceania", "AK"):
+        res = await call(client, "has_visited", {"place": place})
+        assert not res["visited"], f"has_visited({place!r}) should be false: {res['matches']}"
+
+    qualified = await call(client, "has_visited", {"place": "California, USA"})
+    assert any(m["type"] == "us_state" for m in qualified["matches"]), qualified
+
+
 async def check_search(client: Client) -> None:
     """search_everything finds trips by country name, ignores JSON keys, and returns the
     newest 50 Things Done matches with their total."""
@@ -321,12 +356,13 @@ async def main() -> None:
         await check_country_lookup(client)
         await check_place_qualifiers(client)
         await check_city_aliases(client)
+        await check_trackers(client)
         await check_search(client)
         await check_things_done(client)
         notes_checked = await check_ask_notes(client)
     print(
         f"ok: {len(expected)} README tools served; about_ashar, has_visited and list_places ran; "
-        f"country lookups, place qualifiers, city aliases and search resolve; {notes_checked}"
+        f"country lookups, place qualifiers, city aliases, trackers and search resolve; {notes_checked}"
     )
 
 
