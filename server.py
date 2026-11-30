@@ -108,6 +108,24 @@ US_STATES = {
 }
 US_STATE_KEYS = {_k.lower() for _k in US_STATES} | {_norm(_v) for _v in US_STATES.values()}
 
+# Countries named like a US state. The travel data only lists visited countries, so a state
+# name that is also an unvisited country needs its country reading here ("Georgia" is GE).
+STATE_NAMED_COUNTRIES = {"georgia": ("GE", "Georgia")}
+
+
+def _tracker_items(tracker_id: str, key: str) -> list[str]:
+    """Item names in one tracker's data list ('visited' or 'remaining')."""
+    for c in TRAVEL["challenges"]:
+        if c["id"] == tracker_id:
+            items = (c.get("data") or {}).get(key, [])
+            return [i if isinstance(i, str) else i.get("name", "") for i in items]
+    return []
+
+
+VISITED_STATES = {_norm(n): n for n in _tracker_items("us-states", "visited")}
+VISITED_CONTINENTS = {_norm(n): n for n in _tracker_items("continents", "visited")}
+CONTINENT_KEYS = set(VISITED_CONTINENTS) | {_norm(n) for n in _tracker_items("continents", "remaining")}
+
 
 def _required(text: str, name: str) -> str:
     """The stripped text, or a tool error if it's blank (an empty pattern matches everything)."""
@@ -276,7 +294,9 @@ def countries_visited() -> dict:
 
 
 def _place_matches(place: str, allowed: set[str] | None = None) -> tuple[list[dict], list[dict]]:
-    """Countries, cities and airports matching place, and the trips that mention it.
+    """Continents, countries, US states, cities and airports matching place, and the trips that
+    mention it. Each match says whether it was visited; only an unvisited country that shares
+    its name with a visited state ("Georgia") is listed with visited false.
     With allowed, only places in one of these country codes count, and a trip counts only
     if the place is at one of its stops in an allowed country (see _stop_allowed)."""
     q = _norm(place)
@@ -285,23 +305,40 @@ def _place_matches(place: str, allowed: set[str] | None = None) -> tuple[list[di
     matches: list[dict] = []
     homes: set[str] = set()  # countries that have a city or airport matching place
 
-    code = _country_code(place)
+    # Continents first, so "Africa" is the continent and not a prefix of "South Africa".
+    is_continent = allowed is None and q in CONTINENT_KEYS
+    if is_continent and q in VISITED_CONTINENTS:
+        matches.append({"type": "continent", "name": VISITED_CONTINENTS[q], "visited": True})
+
+    code = None if is_continent else _country_code(place)
     if code and not ok(code):
         code = None
     if code and any(c["code"] == code and c.get("visited") for c in TRAVEL["countries"]):
-        matches.append({"type": "country", "name": COUNTRY_NAMES[code]})
+        matches.append({"type": "country", "name": COUNTRY_NAMES[code], "visited": True})
+
+    state = US_STATES.get(q.upper(), place.strip()) if ok("US") else None
+    if state and _norm(state) in VISITED_STATES:
+        matches.append({"type": "us_state", "name": VISITED_STATES[_norm(state)], "visited": True})
+        if not code and q in STATE_NAMED_COUNTRIES:
+            ge_code, ge_name = STATE_NAMED_COUNTRIES[q]
+            if ok(ge_code):
+                matches.append({"type": "country", "name": ge_name, "code": ge_code, "visited": False})
+
     for city in TRAVEL["cities"]:
         if _names_match(names, city["name"]):
             homes.add(city["countryCode"])
             if ok(city["countryCode"]):
-                matches.append(
-                    {"type": "city", "name": city["name"], "country": COUNTRY_NAMES.get(city["countryCode"])}
-                )
+                matches.append({
+                    "type": "city", "name": city["name"], "country": COUNTRY_NAMES.get(city["countryCode"]),
+                    "visited": True,
+                })
     for ap in TRAVEL["airports"]:
         if q == _norm(ap["code"]) or _names_match(names, ap["name"]):
             homes.add(ap["countryCode"])
             if ok(ap["countryCode"]):
-                matches.append({"type": "airport", "name": f"{ap['name']} ({ap['code']})", "city": ap["city"]})
+                matches.append({
+                    "type": "airport", "name": f"{ap['name']} ({ap['code']})", "city": ap["city"], "visited": True,
+                })
 
     trips = [
         t for t in TRAVEL["trips"]
@@ -344,12 +381,14 @@ def _qualifier_view(qualifier: str, allowed: set[str]) -> dict:
 @mcp.tool(annotations={"readOnlyHint": True})
 def has_visited(
     place: Annotated[str, Field(description=(
-        "A country, city or airport code/name, optionally followed by a comma and a country, "
+        "A continent, country, US state, city or airport code/name, optionally followed by a comma "
+        "and a country, "
         "e.g. 'Tokyo, Japan', to only count places in that country. A US state or postal code "
         "after the comma ('Houston, TX') only narrows to the United States; the state isn't checked."
     ))],
 ) -> dict:
-    """Check whether Ashar has been to a country, city or airport, and which trips mention it.
+    """Check whether Ashar has been to a continent, country, US state (name or postal code), city
+    or airport, and which trips mention it. Each match has a type and a visited flag.
     With a 'Place, Country' query, the result's qualifier field says how the part after the
     comma was read; a US state there narrows to the United States, not to that state."""
     text = _required(place, "place")
@@ -371,7 +410,7 @@ def has_visited(
     listed = any(_norm(c) in names for t in trips for c in t.get("cities", []))
     result = {
         "query": place,
-        "visited": bool(matches) or listed,
+        "visited": any(m["visited"] for m in matches) or listed,
         "matches": matches,
         "trips": [_trip_view(t) for t in sorted(trips, key=lambda t: t["startDate"], reverse=True)],
     }

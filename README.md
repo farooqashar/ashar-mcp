@@ -14,7 +14,7 @@ All of its data is already public on [ashar-travel.vercel.app](https://ashar-tra
 | `list_trips(year?, country?)` | Trips, newest first |
 | `get_trip(trip_id)` | One trip with cities and photo URLs |
 | `countries_visited()` | All visited countries |
-| `has_visited(place)` | "Has Ashar been to X?" across countries, cities, airports and trips |
+| `has_visited(place)` | "Has Ashar been to X?" across continents, countries, US states, cities, airports and trips |
 | `list_places(kind, country?)` | Cities or airports, optionally by country |
 | `travel_trackers()` / `get_tracker(id)` | Continents, countries, airlines, airports, "Stans" and other challenges, with done and remaining items |
 | `things_done(year?, month?, query?, limit?)` | The month-by-month accomplishments log since 2017 |
