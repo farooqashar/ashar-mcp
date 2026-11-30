@@ -161,6 +161,8 @@ async def check_trackers(client: Client) -> None:
     readings = {(m["type"], m["name"], m["visited"]) for m in georgia["matches"]}
     assert georgia["visited"] and readings == {("us_state", "Georgia", True), ("country", "Georgia", False)}, georgia
     assert [m.get("code") for m in georgia["matches"] if m["type"] == "country"] == ["GE"], georgia
+    georgia_us = await call(client, "has_visited", {"place": "Georgia, USA"})
+    assert [(m["type"], m["name"]) for m in georgia_us["matches"]] == [("us_state", "Georgia")], georgia_us["matches"]
 
     africa = await call(client, "has_visited", {"place": "Africa"})
     assert [(m["type"], m["name"]) for m in africa["matches"]] == [("continent", "Africa")], africa["matches"]

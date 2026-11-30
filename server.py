@@ -321,7 +321,8 @@ def _place_matches(place: str, allowed: set[str] | None = None) -> tuple[list[di
         matches.append({"type": "us_state", "name": VISITED_STATES[_norm(state)], "visited": True})
         if not code and q in STATE_NAMED_COUNTRIES:
             ge_code, ge_name = STATE_NAMED_COUNTRIES[q]
-            matches.append({"type": "country", "name": ge_name, "code": ge_code, "visited": False})
+            if ok(ge_code):
+                matches.append({"type": "country", "name": ge_name, "code": ge_code, "visited": False})
 
     for city in TRAVEL["cities"]:
         if _names_match(names, city["name"]):
