@@ -116,6 +116,17 @@ async def check_city_aliases(client: Client) -> None:
             cities = [m["name"] for m in res["matches"] if m["type"] == "city"]
             assert cities == [city], f"has_visited({place!r}) cities: {cities}, expected [{city!r}]"
 
+    # An airport's city counts even when its name doesn't say it and there's no city record.
+    for place, airport in [
+        ("Johannesburg", "JNB"), ("Johannesburg, South Africa", "JNB"), ("Doha", "DOH"),
+        ("Roseau", "DOM"), ("Scarborough", "TAB"),
+    ]:
+        res = await call(client, "has_visited", {"place": place})
+        airports = [m["name"] for m in res["matches"] if m["type"] == "airport"]
+        assert res["visited"] and any(a.endswith(f"({airport})") for a in airports), f"has_visited({place!r}): {res}"
+    jnb_jp = await call(client, "has_visited", {"place": "Johannesburg, Japan"})
+    assert not jnb_jp["visited"] and not jnb_jp["matches"], f"Johannesburg, Japan matched: {jnb_jp}"
+
     ohio = await call(client, "has_visited", {"place": "Medina, Ohio"})
     assert not ohio["visited"] and not ohio["trips"], f"Medina, Ohio matched Saudi Arabia: {ohio}"
 
