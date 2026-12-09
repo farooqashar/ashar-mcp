@@ -333,7 +333,7 @@ def _place_matches(place: str, allowed: set[str] | None = None) -> tuple[list[di
                     "visited": True,
                 })
     for ap in TRAVEL["airports"]:
-        if q == _norm(ap["code"]) or _names_match(names, ap["name"]):
+        if q == _norm(ap["code"]) or _names_match(names, ap["name"]) or _names_match(names, ap["city"]):
             homes.add(ap["countryCode"])
             if ok(ap["countryCode"]):
                 matches.append({
