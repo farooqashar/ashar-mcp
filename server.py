@@ -49,7 +49,70 @@ MONTHS = [
     "January", "February", "March", "April", "May", "June",
     "July", "August", "September", "October", "November", "December",
 ]
-COUNTRY_NAMES = {c["code"]: c["name"] for c in TRAVEL["countries"]}
+# Short English names for every ISO 3166-1 alpha-2 code, so a code outside the visited countries
+# (an airport in Qatar, a tracker's remaining items) still gets a name. Naming and the list_places
+# and search_everything filters use it; has_visited only knows the visited countries.
+ISO_COUNTRY_NAMES = {
+    "AD": "Andorra", "AE": "United Arab Emirates", "AF": "Afghanistan", "AG": "Antigua and Barbuda",
+    "AI": "Anguilla", "AL": "Albania", "AM": "Armenia", "AO": "Angola", "AQ": "Antarctica",
+    "AR": "Argentina", "AS": "American Samoa", "AT": "Austria", "AU": "Australia", "AW": "Aruba",
+    "AX": "Åland Islands", "AZ": "Azerbaijan", "BA": "Bosnia and Herzegovina", "BB": "Barbados",
+    "BD": "Bangladesh", "BE": "Belgium", "BF": "Burkina Faso", "BG": "Bulgaria", "BH": "Bahrain",
+    "BI": "Burundi", "BJ": "Benin", "BL": "Saint Barthélemy", "BM": "Bermuda", "BN": "Brunei",
+    "BO": "Bolivia", "BQ": "Caribbean Netherlands", "BR": "Brazil", "BS": "Bahamas", "BT": "Bhutan",
+    "BV": "Bouvet Island", "BW": "Botswana", "BY": "Belarus", "BZ": "Belize", "CA": "Canada",
+    "CC": "Cocos (Keeling) Islands", "CD": "DR Congo", "CF": "Central African Republic",
+    "CG": "Republic of the Congo", "CH": "Switzerland", "CI": "Côte d'Ivoire", "CK": "Cook Islands",
+    "CL": "Chile", "CM": "Cameroon", "CN": "China", "CO": "Colombia", "CR": "Costa Rica",
+    "CU": "Cuba", "CV": "Cape Verde", "CW": "Curaçao", "CX": "Christmas Island", "CY": "Cyprus",
+    "CZ": "Czechia", "DE": "Germany", "DJ": "Djibouti", "DK": "Denmark", "DM": "Dominica",
+    "DO": "Dominican Republic", "DZ": "Algeria", "EC": "Ecuador", "EE": "Estonia", "EG": "Egypt",
+    "EH": "Western Sahara", "ER": "Eritrea", "ES": "Spain", "ET": "Ethiopia", "FI": "Finland",
+    "FJ": "Fiji", "FK": "Falkland Islands", "FM": "Micronesia", "FO": "Faroe Islands",
+    "FR": "France", "GA": "Gabon", "GB": "United Kingdom", "GD": "Grenada", "GE": "Georgia",
+    "GF": "French Guiana", "GG": "Guernsey", "GH": "Ghana", "GI": "Gibraltar", "GL": "Greenland",
+    "GM": "Gambia", "GN": "Guinea", "GP": "Guadeloupe", "GQ": "Equatorial Guinea", "GR": "Greece",
+    "GS": "South Georgia and the South Sandwich Islands", "GT": "Guatemala", "GU": "Guam",
+    "GW": "Guinea-Bissau", "GY": "Guyana", "HK": "Hong Kong",
+    "HM": "Heard Island and McDonald Islands", "HN": "Honduras", "HR": "Croatia", "HT": "Haiti",
+    "HU": "Hungary", "ID": "Indonesia", "IE": "Ireland", "IL": "Israel", "IM": "Isle of Man",
+    "IN": "India", "IO": "British Indian Ocean Territory", "IQ": "Iraq", "IR": "Iran",
+    "IS": "Iceland", "IT": "Italy", "JE": "Jersey", "JM": "Jamaica", "JO": "Jordan", "JP": "Japan",
+    "KE": "Kenya", "KG": "Kyrgyzstan", "KH": "Cambodia", "KI": "Kiribati", "KM": "Comoros",
+    "KN": "Saint Kitts and Nevis", "KP": "North Korea", "KR": "South Korea", "KW": "Kuwait",
+    "KY": "Cayman Islands", "KZ": "Kazakhstan", "LA": "Laos", "LB": "Lebanon", "LC": "Saint Lucia",
+    "LI": "Liechtenstein", "LK": "Sri Lanka", "LR": "Liberia", "LS": "Lesotho", "LT": "Lithuania",
+    "LU": "Luxembourg", "LV": "Latvia", "LY": "Libya", "MA": "Morocco", "MC": "Monaco",
+    "MD": "Moldova", "ME": "Montenegro", "MF": "Saint Martin", "MG": "Madagascar",
+    "MH": "Marshall Islands", "MK": "North Macedonia", "ML": "Mali", "MM": "Myanmar",
+    "MN": "Mongolia", "MO": "Macao", "MP": "Northern Mariana Islands", "MQ": "Martinique",
+    "MR": "Mauritania", "MS": "Montserrat", "MT": "Malta", "MU": "Mauritius", "MV": "Maldives",
+    "MW": "Malawi", "MX": "Mexico", "MY": "Malaysia", "MZ": "Mozambique", "NA": "Namibia",
+    "NC": "New Caledonia", "NE": "Niger", "NF": "Norfolk Island", "NG": "Nigeria",
+    "NI": "Nicaragua", "NL": "Netherlands", "NO": "Norway", "NP": "Nepal", "NR": "Nauru",
+    "NU": "Niue", "NZ": "New Zealand", "OM": "Oman", "PA": "Panama", "PE": "Peru",
+    "PF": "French Polynesia", "PG": "Papua New Guinea", "PH": "Philippines", "PK": "Pakistan",
+    "PL": "Poland", "PM": "Saint Pierre and Miquelon", "PN": "Pitcairn Islands",
+    "PR": "Puerto Rico", "PS": "Palestine", "PT": "Portugal", "PW": "Palau", "PY": "Paraguay",
+    "QA": "Qatar", "RE": "Réunion", "RO": "Romania", "RS": "Serbia", "RU": "Russia", "RW": "Rwanda",
+    "SA": "Saudi Arabia", "SB": "Solomon Islands", "SC": "Seychelles", "SD": "Sudan",
+    "SE": "Sweden", "SG": "Singapore", "SH": "Saint Helena, Ascension and Tristan da Cunha",
+    "SI": "Slovenia", "SJ": "Svalbard and Jan Mayen", "SK": "Slovakia", "SL": "Sierra Leone",
+    "SM": "San Marino", "SN": "Senegal", "SO": "Somalia", "SR": "Suriname", "SS": "South Sudan",
+    "ST": "São Tomé and Príncipe", "SV": "El Salvador", "SX": "Sint Maarten", "SY": "Syria",
+    "SZ": "Eswatini", "TC": "Turks and Caicos Islands", "TD": "Chad",
+    "TF": "French Southern Territories", "TG": "Togo", "TH": "Thailand", "TJ": "Tajikistan",
+    "TK": "Tokelau", "TL": "Timor-Leste", "TM": "Turkmenistan", "TN": "Tunisia", "TO": "Tonga",
+    "TR": "Türkiye", "TT": "Trinidad and Tobago", "TV": "Tuvalu", "TW": "Taiwan", "TZ": "Tanzania",
+    "UA": "Ukraine", "UG": "Uganda", "UM": "United States Minor Outlying Islands",
+    "US": "United States", "UY": "Uruguay", "UZ": "Uzbekistan", "VA": "Vatican City",
+    "VC": "Saint Vincent and the Grenadines", "VE": "Venezuela", "VG": "British Virgin Islands",
+    "VI": "U.S. Virgin Islands", "VN": "Vietnam", "VU": "Vanuatu", "WF": "Wallis and Futuna",
+    "WS": "Samoa", "YE": "Yemen", "YT": "Mayotte", "ZA": "South Africa", "ZM": "Zambia",
+    "ZW": "Zimbabwe",
+}
+VISITED_COUNTRY_NAMES = {c["code"]: c["name"] for c in TRAVEL["countries"]}
+COUNTRY_NAMES = {**ISO_COUNTRY_NAMES, **VISITED_COUNTRY_NAMES}  # the travel data's own names win
 
 mcp = FastMCP(
     name="Ashar",
@@ -151,13 +214,16 @@ def _place_names(place: str) -> tuple[str, ...]:
     return CITY_ALIASES.get(q, (q,))
 
 
-def _country_code(query: str) -> str | None:
+def _country_code(query: str, any_country: bool = False) -> str | None:
     """Accept a 2-letter code, a country name or a common alias (case-insensitive).
-    A partial name only counts if it starts a word of exactly one country name."""
+    A partial name only counts if it starts a word of exactly one country name.
+    Only visited countries count, unless any_country, which also takes the exact code or
+    name of any other country (partial names still only match visited countries)."""
     q = _norm(query)
-    if len(q) == 2 and q.upper() in COUNTRY_NAMES:
+    known = COUNTRY_NAMES if any_country else VISITED_COUNTRY_NAMES
+    if len(q) == 2 and q.upper() in known:
         return q.upper()
-    for code, name in COUNTRY_NAMES.items():
+    for code, name in known.items():
         if _norm(name) == q:
             return code
     if q in COUNTRY_ALIASES:
@@ -165,7 +231,7 @@ def _country_code(query: str) -> str | None:
     if len(q) < 3:
         return None
     prefix = re.compile(rf"(?<!\w){re.escape(q)}")
-    hits = [code for code, name in COUNTRY_NAMES.items() if prefix.search(_norm(name))]
+    hits = [code for code, name in VISITED_COUNTRY_NAMES.items() if prefix.search(_norm(name))]
     return hits[0] if len(hits) == 1 else None
 
 
@@ -215,8 +281,9 @@ def _item_label(item: Any) -> str:
     label = item.get("name", "")
     if item.get("code"):
         label = f"{label} ({item['code']})"
-    if item.get("countryCode"):
-        label = f"{label}, {COUNTRY_NAMES.get(item['countryCode'], item['countryCode'])}"
+    country = COUNTRY_NAMES.get(item.get("countryCode"), item.get("countryCode"))
+    if country and _norm(country) != _norm(item.get("name", "")):  # not "Oman, Oman"
+        label = f"{label}, {country}"
     return label
 
 
@@ -427,7 +494,7 @@ def list_places(
     """Cities or airports Ashar has been to, optionally in one country."""
     if kind not in ("cities", "airports"):
         raise ValueError("kind must be 'cities' or 'airports'")
-    code = _country_code(country) if country else None
+    code = _country_code(country, any_country=True) if country else None
     if country and not code:
         return {"kind": kind, "count": 0, "items": []}
     rows = [r for r in TRAVEL[kind] if code is None or r["countryCode"] == code]
@@ -513,7 +580,7 @@ def search_everything(query: Annotated[str, Field(description="Keyword or phrase
     thingsDoneTruncated say how many matched. Call things_done(query=...) for more."""
     query = _required(query, "query")
     q = _norm(query)
-    code = _country_code(query)
+    code = _country_code(query, any_country=True)
     country = lambda c: COUNTRY_NAMES.get(c, c)
     # Match readable values only, never JSON keys, ids or photo paths.
     hit = lambda *texts: any(q in _norm(t) for t in texts if isinstance(t, str))

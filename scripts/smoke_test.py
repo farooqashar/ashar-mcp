@@ -62,6 +62,17 @@ async def check_country_lookup(client: Client) -> None:
     assert uk_cities["items"] and all(i.endswith(", United Kingdom") for i in uk_cities["items"]), uk_cities
     assert await call(client, "list_trips", {"country": "Oman"}) == {"result": []}
 
+    # A country outside the visited ones still has a name: its airports can be listed and searched,
+    # but has_visited still doesn't count it.
+    for country in ("Qatar", "QA"):
+        qatar = await call(client, "list_places", {"kind": "airports", "country": country})
+        assert any(i.startswith("DOH ") for i in qatar["items"]), f"list_places(airports, {country!r}): {qatar}"
+    qatar = await call(client, "search_everything", {"query": "Qatar"})
+    assert any(a.startswith("DOH ") for a in qatar["airports"]), qatar["airports"]
+    for place in ("Oman", "Qatar"):
+        res = await call(client, "has_visited", {"place": place})
+        assert not any(m["type"] == "country" for m in res["matches"]), f"has_visited({place!r}): {res['matches']}"
+
 
 async def check_place_qualifiers(client: Client) -> None:
     """"City, country/state" finds the city in that country only; a blank query is an error."""
@@ -149,6 +160,18 @@ async def check_trackers(client: Client) -> None:
             res = await call(client, "has_visited", {"place": name})
             hits = [m for m in res["matches"] if m["type"] == kind and m["name"] == name]
             assert res["visited"] and hits, f"has_visited({name!r}): {res['matches']}"
+
+    # Tracker labels name the country, never a bare code, and don't repeat a country item's own name.
+    for tracker in (await call(client, "travel_trackers", {}))["result"]:
+        res = await call(client, "get_tracker", {"tracker_id": tracker["id"]})
+        for label in res["done"] + res["remaining"]:
+            assert not re.search(r", [A-Z]{2}$", label), f"{tracker['id']}: {label!r} ends in a code"
+            parts = label.split(", ")
+            assert len(parts) == 1 or parts[0] != parts[-1], f"{tracker['id']}: {label!r}"
+    gcc = await call(client, "get_tracker", {"tracker_id": "gcc"})
+    assert {"Oman", "Qatar"} <= set(gcc["remaining"]), gcc["remaining"]
+    airlines = await call(client, "get_tracker", {"tracker_id": "airlines"})
+    assert "Ryanair, Ireland" in airlines["done"] + airlines["remaining"], airlines
 
     texas = await call(client, "has_visited", {"place": "TX"})
     assert {"type": "us_state", "name": "Texas", "visited": True} in texas["matches"], texas["matches"]
