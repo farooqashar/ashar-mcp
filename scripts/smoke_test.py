@@ -198,6 +198,32 @@ async def check_trackers(client: Client) -> None:
     georgia_us = await call(client, "has_visited", {"place": "Georgia, USA"})
     assert [(m["type"], m["name"]) for m in georgia_us["matches"]] == [("us_state", "Georgia")], georgia_us["matches"]
 
+    # A 2-letter code is a country or state, never the same letters as a word in a city, airport or
+    # trip ("IN" is not the "in" of "in April", "LA" not Andorra la Vella, "DE" not Charles de Gaulle).
+    for place in ("IN", "LA", "DE", "AL", "of"):
+        res = await call(client, "has_visited", {"place": place})
+        places = [m["name"] for m in res["matches"] if m["type"] in ("city", "airport")]
+        assert not places, f"has_visited({place!r}) matched cities/airports by word: {places}"
+    indiana = await call(client, "has_visited", {"place": "IN"})
+    assert not indiana["trips"], f"has_visited('IN') matched trips: {[t['name'] for t in indiana['trips']]}"
+    of = await call(client, "has_visited", {"place": "of"})
+    assert not of["visited"], of
+    la = await call(client, "has_visited", {"place": "LA"})
+    assert [(m["type"], m["name"]) for m in la["matches"]] == [("us_state", "Louisiana")], la["matches"]
+    de = await call(client, "has_visited", {"place": "DE"})
+    assert ("country", "Germany") in {(m["type"], m["name"]) for m in de["matches"]}, de["matches"]
+    assert de["trips"], "has_visited('DE') lost the trips that went to Germany"
+
+    # Codes still match countries and states, and longer names still match cities, airports and trips.
+    assert ca["trips"], "has_visited('CA') lost the trips that went to Canada"
+    ga = await call(client, "has_visited", {"place": "GA"})
+    assert {"type": "us_state", "name": "Georgia", "visited": True} in ga["matches"], ga["matches"]
+    washington = await call(client, "has_visited", {"place": "Washington"})
+    kinds = {m["type"] for m in washington["matches"]}
+    assert {"us_state", "city", "airport"} <= kinds and washington["trips"], washington
+    doh = await call(client, "has_visited", {"place": "DOH"})
+    assert any(m["name"].endswith("(DOH)") for m in doh["matches"] if m["type"] == "airport"), doh["matches"]
+
     africa = await call(client, "has_visited", {"place": "Africa"})
     assert [(m["type"], m["name"]) for m in africa["matches"]] == [("continent", "Africa")], africa["matches"]
 
