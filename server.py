@@ -208,6 +208,16 @@ def _names_match(names: tuple[str, ...], text: str) -> bool:
     return any(_word_match(n, text) for n in names)
 
 
+# Too short or too common to look for as a word in city, airport and trip text: a 2-letter
+# query is a country or state code ("IN" is Indiana, not the "in" of "in April 2026").
+FREE_TEXT_STOP_WORDS = {"the", "and"}
+
+
+def _free_text_names(names: tuple[str, ...]) -> tuple[str, ...]:
+    """The spellings worth matching as words in city, airport and trip text."""
+    return tuple(n for n in names if len(n) > 2 and n not in FREE_TEXT_STOP_WORDS)
+
+
 def _place_names(place: str) -> tuple[str, ...]:
     """The _norm() form of place and its other spellings, if CITY_ALIASES has any."""
     q = _norm(place)
@@ -367,7 +377,7 @@ def _place_matches(place: str, allowed: set[str] | None = None) -> tuple[list[di
     With allowed, only places in one of these country codes count, and a trip counts only
     if the place is at one of its stops in an allowed country (see _stop_allowed)."""
     q = _norm(place)
-    names = _place_names(place)
+    names = _free_text_names(_place_names(place))  # codes match countries and states, not text
     ok = lambda c: allowed is None or c in allowed
     matches: list[dict] = []
     homes: set[str] = set()  # countries that have a city or airport matching place
