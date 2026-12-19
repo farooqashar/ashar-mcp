@@ -663,8 +663,22 @@ _notes_lock = threading.Lock()
 # per minute and per UTC day, removed by a TTL index). A search that can't take a slot, or can't
 # reach the counters, is refused before Atlas embeds anything.
 NOTES_BUDGET_COLLECTION = os.environ.get("NOTES_BUDGET_COLLECTION", "notes_budget")
-NOTES_SEARCHES_PER_MINUTE = int(os.environ.get("NOTES_SEARCHES_PER_MINUTE", "30"))
-NOTES_SEARCHES_PER_DAY = int(os.environ.get("NOTES_SEARCHES_PER_DAY", "1000"))
+
+
+def _env_int(name: str, default: int) -> int:
+    """An integer setting; a blank or malformed value logs and uses the default instead of failing startup."""
+    raw = os.environ.get(name, "").strip()
+    if not raw:
+        return default
+    try:
+        return int(raw)
+    except ValueError:
+        print(f"{name}={raw!r} is not an integer; using {default}", file=sys.stderr)
+        return default
+
+
+NOTES_SEARCHES_PER_MINUTE = _env_int("NOTES_SEARCHES_PER_MINUTE", 30)
+NOTES_SEARCHES_PER_DAY = _env_int("NOTES_SEARCHES_PER_DAY", 1000)
 NOTES_BUSY = "Notes search is busy. Try again in a minute."
 NOTES_DAILY_LIMIT = "Notes search has reached its daily limit. Try again tomorrow."
 _notes_budget_indexed = False
