@@ -303,6 +303,23 @@ class _RaisingNotes:
         raise self.exc
 
 
+class _FakeBudget:
+    """Stands in for the shared budget collection: a counter per window, refused past the cap like Atlas."""
+
+    def __init__(self) -> None:
+        self.counts: dict[str, int] = {}
+        self.full = ""  # windows starting with this are treated as used up ("minute:", "day:")
+
+    def update_one(self, filter: dict, update: dict, upsert: bool = False) -> None:
+        from pymongo.errors import DuplicateKeyError
+
+        window, cap = filter["_id"], filter["n"]["$lt"]
+        n = self.counts.get(window)
+        if (self.full and window.startswith(self.full)) or (n is not None and n >= cap):
+            raise DuplicateKeyError("E11000 duplicate key error")
+        self.counts[window] = (n or 0) + update["$inc"]["n"]
+
+
 async def check_ask_notes(client: Client) -> str:
     """ask_notes without Atlas: the unconfigured and bad-URI error shapes, and the query it builds.
     Skipped when MONGODB_URI is set, so the test never talks to a real cluster. Returns a summary."""
@@ -313,7 +330,9 @@ async def check_ask_notes(client: Client) -> str:
     assert notes["results"] == [] and "MONGODB_URI is not set" in notes["error"], notes
 
     real_notes = server._notes
+    real_budget = server._notes_budget
     real_per_minute = server.NOTES_CALLS_PER_MINUTE
+    real_budget_minute, real_budget_day = server.NOTES_SEARCHES_PER_MINUTE, server.NOTES_SEARCHES_PER_DAY
     server._notes_cache.clear()
     server._notes_calls.clear()
     try:
@@ -324,7 +343,9 @@ async def check_ask_notes(client: Client) -> str:
         assert "mongodb://" not in notes["error"], notes
 
         fake = _FakeNotes()
+        budget = _FakeBudget()
         server._notes = lambda: fake
+        server._notes_budget = lambda: budget
         notes = await call(client, "ask_notes", {"question": "coding agents", "folder": "ai-agents", "limit": 3})
         search = fake.pipeline[0]["$vectorSearch"]
         assert search["query"] == {"text": "coding agents"}, search
@@ -383,6 +404,34 @@ async def check_ask_notes(client: Client) -> str:
         server._notes_cache.clear()
         server._notes_calls.clear()
 
+        # Every search that reaches Atlas takes a slot in the shared minute and day. Once either is used
+        # up, uncached questions are refused without a search, whatever this process's own limiter says.
+        searches = sum(n for w, n in budget.counts.items() if w.startswith("day:"))
+        assert searches and searches == sum(n for w, n in budget.counts.items() if w.startswith("minute:")), budget.counts
+        for window, message in [("minute:", server.NOTES_BUSY), ("day:", server.NOTES_DAILY_LIMIT)]:
+            budget.full = window
+            for _ in range(2):  # the second call stands in for a fresh instance with an empty cache and limiter
+                server._notes_cache.clear()
+                server._notes_calls.clear()
+                notes = await call(client, "ask_notes", {"question": "coding agents"})
+                assert notes == {"error": message, "results": []}, (window, notes)
+            assert fake.calls == 4, fake.calls
+        budget.full = ""
+        server.NOTES_SEARCHES_PER_DAY = 0  # a zero budget turns notes search off
+        notes = await call(client, "ask_notes", {"question": "coding agents"})
+        assert notes == {"error": server.NOTES_DAILY_LIMIT, "results": []} and fake.calls == 4, notes
+        server.NOTES_SEARCHES_PER_DAY = real_budget_day
+
+        # If the counters can't be reached, ask_notes fails closed and doesn't search.
+        def unreachable():
+            raise ServerSelectionTimeoutError("cluster0-shard-00-00.abc.mongodb.net:27017: timed out")
+
+        server._notes_budget = unreachable
+        notes = await call(client, "ask_notes", {"question": "budget store down"})
+        assert notes["results"] == [] and "timed out (ServerSelectionTimeoutError)" in notes["error"], notes
+        assert "mongodb.net" not in notes["error"] and fake.calls == 4, (fake.calls, notes)
+        server._notes_budget = lambda: budget
+
         # Database errors keep their class name but not their message (host names, server documents).
         for exc, needle in [
             (ServerSelectionTimeoutError("cluster0-shard-00-00.abc.mongodb.net:27017: timed out"), "timed out (ServerSelectionTimeoutError)"),
@@ -395,11 +444,13 @@ async def check_ask_notes(client: Client) -> str:
     finally:
         os.environ.pop("MONGODB_URI", None)
         server._notes = real_notes
+        server._notes_budget = real_budget
         server._notes_client = None
         server.NOTES_CALLS_PER_MINUTE = real_per_minute
+        server.NOTES_SEARCHES_PER_MINUTE, server.NOTES_SEARCHES_PER_DAY = real_budget_minute, real_budget_day
         server._notes_cache.clear()
         server._notes_calls.clear()
-    return ("ask_notes ran (unconfigured, bad URI, input checks, cache, rate limit, hidden error text "
+    return ("ask_notes ran (unconfigured, bad URI, input checks, cache, rate limit, shared budget, hidden error text "
             "and query shape against a fake collection)")
 
 

@@ -17,6 +17,7 @@ import sys
 import threading
 import time
 from collections import OrderedDict, deque
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -650,14 +651,23 @@ NOTES_TIMEOUT_MS = 10_000
 # Atlas embeds every question with Voyage AI, so cap its size; the server has no auth.
 QUESTION_MAX_CHARS = 1_000
 # Repeated questions are answered from a cache, and searches that would reach Atlas are capped.
-# Both live in this process, so on serverless they are per instance and best effort: a cold start
-# empties them and parallel instances each count on their own. A hard cap needs a Vercel firewall rule.
+# The cache and NOTES_CALLS_PER_MINUTE live in this process, so on serverless they are per instance:
+# a cold start empties them and parallel instances each count on their own. They only save round trips.
 NOTES_CACHE_SIZE = 256
 NOTES_CACHE_SECONDS = 600
 NOTES_CALLS_PER_MINUTE = 30
 _notes_cache: OrderedDict[tuple, tuple[float, list]] = OrderedDict()  # key -> (expires at, results)
 _notes_calls: deque[float] = deque()  # when each recent Atlas search started
 _notes_lock = threading.Lock()
+# The hard cap: a budget shared by every server process, kept as counters in Atlas (one document
+# per minute and per UTC day, removed by a TTL index). A search that can't take a slot, or can't
+# reach the counters, is refused before Atlas embeds anything.
+NOTES_BUDGET_COLLECTION = os.environ.get("NOTES_BUDGET_COLLECTION", "notes_budget")
+NOTES_SEARCHES_PER_MINUTE = int(os.environ.get("NOTES_SEARCHES_PER_MINUTE", "30"))
+NOTES_SEARCHES_PER_DAY = int(os.environ.get("NOTES_SEARCHES_PER_DAY", "1000"))
+NOTES_BUSY = "Notes search is busy. Try again in a minute."
+NOTES_DAILY_LIMIT = "Notes search has reached its daily limit. Try again tomorrow."
+_notes_budget_indexed = False
 
 
 def _folder_key(s: str) -> str:
@@ -683,6 +693,69 @@ def _notes():
             connectTimeoutMS=5_000,
         )
     return _notes_client[NOTES_DB][NOTES_COLLECTION]
+
+
+def _notes_budget():
+    """The collection holding the shared search budget, on the same cluster as the notes."""
+    global _notes_budget_indexed
+    _notes()  # builds the client (and raises on a malformed MONGODB_URI)
+    coll = _notes_client[NOTES_DB][NOTES_BUDGET_COLLECTION]
+    if not _notes_budget_indexed:
+        _notes_budget_indexed = True
+        try:
+            coll.create_index("expiresAt", expireAfterSeconds=0)
+        except Exception as e:  # counting still works without it; old windows just stay around
+            print(f"ask_notes: budget TTL index: {type(e).__name__}: {e}", file=sys.stderr)
+    return coll
+
+
+def _take_budget_slot(coll, window: str, cap: int, expires_at: datetime) -> bool:
+    """Atomically add one to the window's counter if it is under cap. False when the window is full."""
+    from pymongo.errors import DuplicateKeyError
+
+    if cap <= 0:
+        return False
+    for _ in range(2):  # a DuplicateKeyError can also mean another instance created the window just now
+        try:
+            # When the counter is at the cap the filter doesn't match, so the upsert tries to insert a
+            # second document with the same _id and fails: the count never goes past the cap.
+            coll.update_one(
+                {"_id": window, "n": {"$lt": cap}},
+                {"$inc": {"n": 1}, "$setOnInsert": {"expiresAt": expires_at}},
+                upsert=True,
+            )
+            return True
+        except DuplicateKeyError:
+            continue
+    return False
+
+
+def _reserve_notes_search() -> str | None:
+    """Take one search from the budget shared by every server process.
+    Returns None when the search may run, or the message to return instead."""
+    coll = _notes_budget()
+    now = datetime.now(timezone.utc)
+    windows = [
+        (f"minute:{now:%Y-%m-%dT%H:%M}", NOTES_SEARCHES_PER_MINUTE, timedelta(minutes=2), NOTES_BUSY),
+        (f"day:{now:%Y-%m-%d}", NOTES_SEARCHES_PER_DAY, timedelta(days=2), NOTES_DAILY_LIMIT),
+    ]
+    for window, cap, keep, refused in windows:
+        if not _take_budget_slot(coll, window, cap, now + keep):
+            return refused
+    return None
+
+
+def _notes_error(span, e: Exception) -> dict:
+    """The error result for a failed Atlas call, without the exception's message."""
+    # The message can hold cluster host names and server error documents: log it, don't return it.
+    print(f"ask_notes: {type(e).__name__}: {e}", file=sys.stderr)
+    kind = type(e).__name__
+    # The tool returns an error result rather than raising, so mark its span failed by hand.
+    span.set_status(Status(StatusCode.ERROR, kind))
+    span.set_attribute("error.type", kind)
+    if getattr(e, "timeout", False):  # pymongo marks timeout errors with .timeout
+        return {"error": f"Notes search timed out ({kind}). Try again later.", "results": []}
+    return {"error": f"Notes search failed ({kind}). Try again later.", "results": []}
 
 
 @mcp.tool(annotations={"readOnlyHint": True})
@@ -726,8 +799,17 @@ def ask_notes(
             _notes_calls.popleft()
         if len(_notes_calls) >= NOTES_CALLS_PER_MINUTE:
             span.set_attribute("notes.rate_limited", True)
-            return {"error": "Notes search is busy. Try again in a minute.", "results": []}
+            return {"error": NOTES_BUSY, "results": []}
         _notes_calls.append(now)
+
+    # Fails closed: if the shared counters can't be reached, nothing is sent to Atlas to embed.
+    try:
+        refused = _reserve_notes_search()  # inside the try: a malformed MONGODB_URI raises here
+    except Exception as e:
+        return _notes_error(span, e)
+    if refused:
+        span.set_attribute("notes.rate_limited", True)
+        return {"error": refused, "results": []}
 
     search: dict[str, Any] = {
         "index": NOTES_INDEX,
@@ -746,7 +828,7 @@ def ask_notes(
             "db.system.name": "mongodb", "db.collection.name": NOTES_COLLECTION,
             "notes.num_candidates": search["numCandidates"],
         }) as search_span:
-            coll = _notes()  # inside the try: a malformed MONGODB_URI raises here
+            coll = _notes()
             hits = list(coll.aggregate([
                 {"$vectorSearch": search},
                 {"$project": {"_id": 0, "path": 1, "title": 1, "folder": 1, "heading": 1,
@@ -755,16 +837,8 @@ def ask_notes(
             search_span.set_attribute("notes.hits", len(hits))
             if hits:
                 search_span.set_attribute("notes.top_score", round(hits[0].get("score", 0), 3))
-    except Exception as e:  # bad URI, network, timeout, auth, index still building, rate limit
-        # The message can hold cluster host names and server error documents: log it, don't return it.
-        print(f"ask_notes: {type(e).__name__}: {e}", file=sys.stderr)
-        kind = type(e).__name__
-        # The tool returns an error result rather than raising, so mark its span failed by hand.
-        span.set_status(Status(StatusCode.ERROR, kind))
-        span.set_attribute("error.type", kind)
-        if getattr(e, "timeout", False):  # pymongo marks timeout errors with .timeout
-            return {"error": f"Notes search timed out ({kind}). Try again later.", "results": []}
-        return {"error": f"Notes search failed ({kind}). Try again later.", "results": []}
+    except Exception as e:  # network, timeout, auth, index still building, rate limit
+        return _notes_error(span, e)
 
     from urllib.parse import quote
 
