@@ -56,12 +56,6 @@ if (openPr) {
   }
 }
 
-mkdirSync(join(root, "data"), { recursive: true });
-const save = (name, value) => {
-  writeFileSync(join(root, "data", name), JSON.stringify(value, null, 2) + "\n");
-  console.log(`wrote data/${name}`);
-};
-
 // --- Travel: bundle the TypeScript data module and import it ---------------
 const out = join(root, "scripts", ".travel-bundle.mjs");
 await build({
@@ -74,7 +68,6 @@ await build({
   logLevel: "error",
 });
 const { travelData } = await import(out + `?t=${Date.now()}`);
-save("travel.json", travelData);
 
 // --- Things Done: pull top-level data literals out of the React components ---
 function extractLiteral(file, name) {
@@ -100,13 +93,32 @@ function extractLiteral(file, name) {
   return new Function(`return (${src.slice(i, j + 1)});`)();
 }
 
-save("things-done.json", {
+const thingsDone = {
   byYear: extractLiteral("ThingsDone.jsx", "thingsDoneByYear"),
   lifeHappenings: extractLiteral("MajorLifeHappenings.jsx", "lifeHappenings"),
   hackathons: extractLiteral("Hackathons.jsx", "hackathons"),
   conferences: extractLiteral("Conferences.jsx", "conferences"),
   funFacts: extractLiteral("FunFacts.jsx", "funFacts"),
-});
+};
+
+const isRecord = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+function serialize(file, data, listKeys, recordKey) {
+  if (!isRecord(data) || !isRecord(data[recordKey]) || listKeys.some((key) => !Array.isArray(data[key]))) {
+    throw new Error(`Invalid data shape for ${file}`);
+  }
+  return JSON.stringify(data, null, 2) + "\n";
+}
+
+const generated = {
+  "data/travel.json": serialize("travel.json", travelData, ["countries", "cities", "airports", "trips", "challenges"], "stats"),
+  "data/things-done.json": serialize("things-done.json", thingsDone, ["lifeHappenings", "hackathons", "conferences", "funFacts"], "byYear"),
+};
+const FILES = Object.keys(generated);
+mkdirSync(join(root, "data"), { recursive: true });
+for (const file of FILES) {
+  writeFileSync(join(root, file), generated[file]);
+  console.log(`wrote ${file}`);
+}
 
 if (!openPr) process.exit(0);
 
@@ -115,7 +127,6 @@ if (!openPr) process.exit(0);
 // branch in a throwaway worktree, so the caller's branch, index and other files are
 // never touched or pushed. The branch name includes a hash of the data, so re-running
 // after a failed push or PR step finishes the same refresh instead of starting over.
-const FILES = ["data/travel.json", "data/things-done.json"];
 // Compare against, and branch from, the exact commit just fetched (not a remote-tracking
 // ref, which may be missing or stale in a narrowed or single-branch clone).
 git("fetch", "--quiet", "origin", `refs/heads/${base}`);
@@ -129,7 +140,6 @@ const atBase = (file) => {
     return null;
   }
 };
-const generated = Object.fromEntries(FILES.map((f) => [f, readFileSync(join(root, f), "utf8")]));
 if (FILES.every((f) => generated[f] === atBase(f))) {
   console.log(`No data changes compared with ${remoteBase}; nothing to refresh.`);
   process.exit(0);

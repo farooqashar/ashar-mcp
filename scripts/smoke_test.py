@@ -36,6 +36,26 @@ async def call(client: Client, tool: str, args: dict) -> dict:
     return (await client.call_tool(tool, args)).structured_content
 
 
+async def check_trip_year(client: Client) -> None:
+    trips = (await call(client, "list_trips", {}))["result"]
+    by_year = {}
+    for trip in trips:
+        year = int(trip["startDate"].split("-")[0])
+        by_year.setdefault(year, []).append(trip)
+    assert len(by_year) > 1, "Expected trips in multiple years"
+    for year, expected in by_year.items():
+        assert await call(client, "list_trips", {"year": year}) == {"result": expected}
+    unused_year = next(year for year in range(1000, 10000) if year not in by_year)
+    assert await call(client, "list_trips", {"year": unused_year}) == {"result": []}
+    for invalid in (2, 10000):
+        try:
+            await call(client, "list_trips", {"year": invalid})
+        except ToolError as exc:
+            assert "year" in str(exc), exc
+        else:
+            raise AssertionError(f"list_trips accepted invalid year {invalid}")
+
+
 async def check_country_lookup(client: Client) -> None:
     """Exact names, ISO codes and common aliases hit the right country; substrings don't."""
     oman = await call(client, "has_visited", {"place": "Oman"})
@@ -466,6 +486,7 @@ async def main() -> None:
         for kind in ("cities", "airports"):
             unknown = await client.call_tool("list_places", {"kind": kind, "country": "Narnia"})
             assert unknown.data["count"] == 0, f"list_places({kind!r}, 'Narnia') returned {unknown.data['count']} items"
+        await check_trip_year(client)
         await check_country_lookup(client)
         await check_place_qualifiers(client)
         await check_city_aliases(client)
