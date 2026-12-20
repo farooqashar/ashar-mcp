@@ -660,6 +660,209 @@
       "visitCount": 1
     },
     {
+      "name": "Phoenix",
+      "countryCode": "US",
+      "lat": 33.4484,
+      "lng": -112.074,
+      "visitCount": 1
+    },
+    {
+      "name": "Sedona",
+      "countryCode": "US",
+      "lat": 34.8697,
+      "lng": -111.761,
+      "visitCount": 1
+    },
+    {
+      "name": "Flagstaff",
+      "countryCode": "US",
+      "lat": 35.1983,
+      "lng": -111.6513,
+      "visitCount": 1
+    },
+    {
+      "name": "Kingman",
+      "countryCode": "US",
+      "lat": 35.1894,
+      "lng": -114.053,
+      "visitCount": 1
+    },
+    {
+      "name": "Los Angeles",
+      "countryCode": "US",
+      "lat": 34.0522,
+      "lng": -118.2437,
+      "visitCount": 1
+    },
+    {
+      "name": "Minneapolis",
+      "countryCode": "US",
+      "lat": 44.9778,
+      "lng": -93.265,
+      "visitCount": 1
+    },
+    {
+      "name": "Cambridge",
+      "countryCode": "US",
+      "lat": 42.3736,
+      "lng": -71.1097,
+      "visitCount": 1
+    },
+    {
+      "name": "Pittsburgh",
+      "countryCode": "US",
+      "lat": 40.4406,
+      "lng": -79.9959,
+      "visitCount": 1
+    },
+    {
+      "name": "Lancaster",
+      "countryCode": "US",
+      "lat": 40.0379,
+      "lng": -76.3055,
+      "visitCount": 1
+    },
+    {
+      "name": "Harrisburg",
+      "countryCode": "US",
+      "lat": 40.2732,
+      "lng": -76.8867,
+      "visitCount": 1
+    },
+    {
+      "name": "Reading",
+      "countryCode": "US",
+      "lat": 40.3356,
+      "lng": -75.9269,
+      "visitCount": 1
+    },
+    {
+      "name": "State College",
+      "countryCode": "US",
+      "lat": 40.7934,
+      "lng": -77.86,
+      "visitCount": 1
+    },
+    {
+      "name": "Shanksville",
+      "countryCode": "US",
+      "lat": 40.0173,
+      "lng": -78.907,
+      "visitCount": 1
+    },
+    {
+      "name": "Punxsutawney",
+      "countryCode": "US",
+      "lat": 40.9437,
+      "lng": -78.9709,
+      "visitCount": 1
+    },
+    {
+      "name": "Morgantown",
+      "countryCode": "US",
+      "lat": 39.6295,
+      "lng": -79.9559,
+      "visitCount": 1
+    },
+    {
+      "name": "West Springfield",
+      "countryCode": "US",
+      "lat": 42.107,
+      "lng": -72.6204,
+      "visitCount": 1
+    },
+    {
+      "name": "Cold Spring",
+      "countryCode": "US",
+      "lat": 41.4201,
+      "lng": -73.9546,
+      "visitCount": 1
+    },
+    {
+      "name": "Tarrytown",
+      "countryCode": "US",
+      "lat": 41.0762,
+      "lng": -73.8587,
+      "visitCount": 1
+    },
+    {
+      "name": "Yonkers",
+      "countryCode": "US",
+      "lat": 40.9312,
+      "lng": -73.8988,
+      "visitCount": 1
+    },
+    {
+      "name": "Hudson",
+      "countryCode": "US",
+      "lat": 42.2529,
+      "lng": -73.791,
+      "visitCount": 1
+    },
+    {
+      "name": "Catskill",
+      "countryCode": "US",
+      "lat": 42.2176,
+      "lng": -73.8646,
+      "visitCount": 1
+    },
+    {
+      "name": "Woodstock",
+      "countryCode": "US",
+      "lat": 42.0409,
+      "lng": -74.1182,
+      "visitCount": 1
+    },
+    {
+      "name": "Kingston",
+      "countryCode": "US",
+      "lat": 41.927,
+      "lng": -73.9974,
+      "visitCount": 1
+    },
+    {
+      "name": "Hyde Park",
+      "countryCode": "US",
+      "lat": 41.7848,
+      "lng": -73.9332,
+      "visitCount": 1
+    },
+    {
+      "name": "New Paltz",
+      "countryCode": "US",
+      "lat": 41.7476,
+      "lng": -74.0868,
+      "visitCount": 1
+    },
+    {
+      "name": "Gettysburg",
+      "countryCode": "US",
+      "lat": 39.8309,
+      "lng": -77.2311,
+      "visitCount": 1
+    },
+    {
+      "name": "Cumberland",
+      "countryCode": "US",
+      "lat": 39.6528,
+      "lng": -78.7625,
+      "visitCount": 1
+    },
+    {
+      "name": "Johnstown",
+      "countryCode": "US",
+      "lat": 40.3267,
+      "lng": -78.922,
+      "visitCount": 1
+    },
+    {
+      "name": "Altoona",
+      "countryCode": "US",
+      "lat": 40.5187,
+      "lng": -78.3947,
+      "visitCount": 1
+    },
+    {
       "name": "Shanghai",
       "countryCode": "CN",
       "lat": 31.2304,
@@ -741,6 +944,20 @@
       "countryCode": "CN",
       "lat": 30.6624,
       "lng": 104.0633,
+      "visitCount": 1
+    },
+    {
+      "name": "Hong Kong",
+      "countryCode": "CN",
+      "lat": 22.3193,
+      "lng": 114.1694,
+      "visitCount": 1
+    },
+    {
+      "name": "Macau",
+      "countryCode": "CN",
+      "lat": 22.1987,
+      "lng": 113.5439,
       "visitCount": 1
     },
     {
@@ -1122,13 +1339,6 @@
       "visitCount": 1
     },
     {
-      "name": "Rome",
-      "countryCode": "IT",
-      "lat": 41.9028,
-      "lng": 12.4964,
-      "visitCount": 1
-    },
-    {
       "name": "Zurich",
       "countryCode": "CH",
       "lat": 47.3769,
@@ -1259,6 +1469,34 @@
       "countryCode": "CA",
       "lat": 43.0962,
       "lng": -79.0377,
+      "visitCount": 1
+    },
+    {
+      "name": "Vancouver",
+      "countryCode": "CA",
+      "lat": 49.2827,
+      "lng": -123.1207,
+      "visitCount": 1
+    },
+    {
+      "name": "Calgary",
+      "countryCode": "CA",
+      "lat": 51.0447,
+      "lng": -114.0719,
+      "visitCount": 1
+    },
+    {
+      "name": "Banff",
+      "countryCode": "CA",
+      "lat": 51.1784,
+      "lng": -115.5708,
+      "visitCount": 1
+    },
+    {
+      "name": "Canmore",
+      "countryCode": "CA",
+      "lat": 51.0884,
+      "lng": -115.3479,
       "visitCount": 1
     },
     {
@@ -1434,6 +1672,41 @@
       "countryCode": "MD",
       "lat": 47.2544,
       "lng": 28.3081,
+      "visitCount": 1
+    },
+    {
+      "name": "Orhei",
+      "countryCode": "MD",
+      "lat": 47.3849,
+      "lng": 28.8245,
+      "visitCount": 1
+    },
+    {
+      "name": "Butuceni (Old Orhei)",
+      "countryCode": "MD",
+      "lat": 47.2995,
+      "lng": 28.9636,
+      "visitCount": 1
+    },
+    {
+      "name": "Rîbnița",
+      "countryCode": "MD",
+      "lat": 47.7682,
+      "lng": 29.0094,
+      "visitCount": 1
+    },
+    {
+      "name": "Otaci",
+      "countryCode": "MD",
+      "lat": 48.43,
+      "lng": 27.79,
+      "visitCount": 1
+    },
+    {
+      "name": "Căușeni",
+      "countryCode": "MD",
+      "lat": 46.6439,
+      "lng": 29.4105,
       "visitCount": 1
     },
     {
@@ -2124,6 +2397,46 @@
       "countryCode": "BG",
       "lat": 42.6967,
       "lng": 23.4114
+    },
+    {
+      "code": "PHX",
+      "name": "Phoenix Sky Harbor International",
+      "city": "Phoenix",
+      "countryCode": "US",
+      "lat": 33.4342,
+      "lng": -112.0116
+    },
+    {
+      "code": "CLE",
+      "name": "Cleveland Hopkins International",
+      "city": "Cleveland",
+      "countryCode": "US",
+      "lat": 41.4058,
+      "lng": -81.8539
+    },
+    {
+      "code": "YVR",
+      "name": "Vancouver International",
+      "city": "Vancouver",
+      "countryCode": "CA",
+      "lat": 49.1967,
+      "lng": -123.1815
+    },
+    {
+      "code": "YYC",
+      "name": "Calgary International",
+      "city": "Calgary",
+      "countryCode": "CA",
+      "lat": 51.1215,
+      "lng": -114.0076
+    },
+    {
+      "code": "YYZ",
+      "name": "Toronto Pearson International",
+      "city": "Toronto",
+      "countryCode": "CA",
+      "lat": 43.6777,
+      "lng": -79.6248
     }
   ],
   "trips": [
@@ -2360,7 +2673,7 @@
     },
     {
       "id": "trip-5",
-      "name": "Carribean, Colombia, California, and Northern US Trip — Summer 2024",
+      "name": "Caribbean, Colombia, California, and Northern US Trip — Summer 2024",
       "startDate": "2024-06-20",
       "endDate": "2024-07-14",
       "countries": [
@@ -2651,7 +2964,7 @@
       "name": "Airlines Flown",
       "emoji": "✈",
       "completed": false,
-      "progress": 50,
+      "progress": 54,
       "data": {
         "type": "airlines",
         "visited": [
@@ -2854,6 +3167,22 @@
           {
             "name": "Bulgaria Air",
             "countryCode": "BG"
+          },
+          {
+            "name": "JetBlue",
+            "countryCode": "US"
+          },
+          {
+            "name": "Porter Airlines",
+            "countryCode": "CA"
+          },
+          {
+            "name": "WestJet Airlines",
+            "countryCode": "CA"
+          },
+          {
+            "name": "Air Canada",
+            "countryCode": "CA"
           }
         ],
         "remaining": []
@@ -2864,7 +3193,7 @@
       "name": "Airports Visited",
       "emoji": "🛬",
       "completed": false,
-      "progress": 81,
+      "progress": 86,
       "data": {
         "type": "airports",
         "visited": [
@@ -3272,6 +3601,31 @@
             "name": "SOF",
             "code": "SOF",
             "countryCode": "BG"
+          },
+          {
+            "name": "PHX",
+            "code": "PHX",
+            "countryCode": "US"
+          },
+          {
+            "name": "CLE",
+            "code": "CLE",
+            "countryCode": "US"
+          },
+          {
+            "name": "YVR",
+            "code": "YVR",
+            "countryCode": "CA"
+          },
+          {
+            "name": "YYC",
+            "code": "YYC",
+            "countryCode": "CA"
+          },
+          {
+            "name": "YYZ",
+            "code": "YYZ",
+            "countryCode": "CA"
           }
         ],
         "remaining": []
@@ -3576,7 +3930,7 @@
       "emoji": "🗽",
       "description": "United States states and territories",
       "completed": false,
-      "progress": 31,
+      "progress": 33,
       "total": 56,
       "data": {
         "type": "states",
@@ -3704,6 +4058,14 @@
           {
             "name": "Texas",
             "countryCode": "US"
+          },
+          {
+            "name": "Arizona",
+            "countryCode": "US"
+          },
+          {
+            "name": "West Virginia",
+            "countryCode": "US"
           }
         ],
         "remaining": [
@@ -3713,10 +4075,6 @@
           },
           {
             "name": "Alaska",
-            "countryCode": "US"
-          },
-          {
-            "name": "Arizona",
             "countryCode": "US"
           },
           {
@@ -3781,10 +4139,6 @@
           },
           {
             "name": "Utah",
-            "countryCode": "US"
-          },
-          {
-            "name": "West Virginia",
             "countryCode": "US"
           },
           {
@@ -4010,7 +4364,7 @@
   "stats": {
     "totalCountries": 60,
     "totalTrips": 19,
-    "totalCities": 167,
+    "totalCities": 206,
     "totalContinents": 5
   }
 }
