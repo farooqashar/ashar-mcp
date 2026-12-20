@@ -1,0 +1,70 @@
+name: Refresh data from site repos
+
+# Rebuilds data/travel.json and data/things-done.json from ashar-travel and
+# ashar-things-done every week, and commits them to main if they changed.
+# Vercel redeploys on that push, so the MCP server (and anything reading the
+# raw JSON, like the portfolio chat) stays in step with the sites.
+
+on:
+  schedule:
+    - cron: "37 11 * * 1"   # weekly, Mondays about 6:37 AM New York time (cron is in UTC)
+  workflow_dispatch:         # "Run workflow" button on the Actions tab
+
+permissions:
+  contents: write            # built-in token pushes the data commit to this repo
+
+concurrency:
+  group: refresh-data
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # The two site repos are private, so they are read with SITE_REPOS_TOKEN:
+      # a fine-grained token with read-only Contents access to just those repos.
+      - name: Check out ashar-travel
+        uses: actions/checkout@v7
+        with:
+          repository: farooqashar/ashar-travel
+          token: ${{ secrets.SITE_REPOS_TOKEN }}
+          path: _sources/ashar-travel
+
+      - name: Check out ashar-things-done
+        uses: actions/checkout@v7
+        with:
+          repository: farooqashar/ashar-things-done
+          token: ${{ secrets.SITE_REPOS_TOKEN }}
+          path: _sources/ashar-things-done
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - run: npm ci
+
+      - run: pip install -r requirements.txt
+
+      - name: Rebuild data/
+        run: node scripts/export-data.mjs _sources/ashar-travel _sources/ashar-things-done
+
+      - name: Smoke test the server with the new data
+        run: python scripts/smoke_test.py
+
+      - name: Commit only if the data changed
+        run: |
+          git add data/travel.json data/things-done.json
+          if git diff --cached --quiet; then
+            echo "Data already matches the site repos."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Refresh data from ashar-travel and ashar-things-done"
+          git push
