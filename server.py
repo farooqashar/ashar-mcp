@@ -336,7 +336,7 @@ def about_ashar() -> dict:
 
 @mcp.tool(annotations={"readOnlyHint": True})
 def list_trips(
-    year: Annotated[int | None, Field(description="Only trips that started in this year")] = None,
+    year: Annotated[int | None, Field(ge=1000, le=9999, description="Only trips that started in this four-digit year")] = None,
     country: Annotated[str | None, Field(description="Country name or 2-letter code")] = None,
 ) -> list[dict]:
     """Ashar's trips, newest first, optionally filtered by year and/or country."""
@@ -347,7 +347,7 @@ def list_trips(
     return [
         _trip_view(t)
         for t in trips
-        if (year is None or t["startDate"].startswith(str(year)))
+        if (year is None or t["startDate"].split("-", 1)[0] == str(year))
         and (code is None or code in t.get("countries", []))
     ]
 
@@ -379,7 +379,10 @@ def _place_matches(place: str, allowed: set[str] | None = None) -> tuple[list[di
     if the place is at one of its stops in an allowed country (see _stop_allowed)."""
     q = _norm(place)
     names = _free_text_names(_place_names(place))  # codes match countries and states, not text
-    ok = lambda c: allowed is None or c in allowed
+
+    def ok(c: str) -> bool:
+        return allowed is None or c in allowed
+
     matches: list[dict] = []
     homes: set[str] = set()  # countries that have a city or airport matching place
 
@@ -592,9 +595,13 @@ def search_everything(query: Annotated[str, Field(description="Keyword or phrase
     query = _required(query, "query")
     q = _norm(query)
     code = _country_code(query, any_country=True)
-    country = lambda c: COUNTRY_NAMES.get(c, c)
-    # Match readable values only, never JSON keys, ids or photo paths.
-    hit = lambda *texts: any(q in _norm(t) for t in texts if isinstance(t, str))
+
+    def country(c: str) -> str:
+        return COUNTRY_NAMES.get(c, c)
+
+    def hit(*texts: Any) -> bool:
+        # Match readable values only, never JSON keys, ids or photo paths.
+        return any(q in _norm(t) for t in texts if isinstance(t, str))
 
     def trip_hit(t: dict) -> bool:
         countries = t.get("countries", [])

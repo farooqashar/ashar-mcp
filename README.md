@@ -109,9 +109,9 @@ To poke at it with the MCP Inspector, run `npx @modelcontextprotocol/inspector`,
 
 ## Update the data
 
-The JSON in `data/` is generated from the two site repos. To refresh it you need Node, the two
-site repos checked out next to this one, and the [GitHub CLI](https://cli.github.com) signed in
-(`gh auth login`) with push access to this repo. The script checks for `gh` before it does anything.
+The JSON in `data/` is generated from the two site repos. To refresh it locally you need Node
+and both site repos. Only `--pr` also needs the [GitHub CLI](https://cli.github.com) signed in
+(`gh auth login`) with push access to this repo.
 
 ```bash
 npm install
