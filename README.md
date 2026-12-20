@@ -132,6 +132,12 @@ This regenerates `data/*.json` from `../ashar-travel` and `../ashar-things-done`
 
 Merge the PR and Vercel redeploys. Without `--pr`, the script only rewrites `data/`.
 
+The **Refresh data from site repos** workflow (`.github/workflows/refresh-data.yml`) does this
+automatically every Monday and from the Actions tab's **Run workflow** button: it rebuilds `data/`,
+runs the smoke test, and commits straight to `main` only if the data changed, so Vercel redeploys
+without a PR. It reads the two private site repos with a `SITE_REPOS_TOKEN` secret, a fine-grained
+token with read-only Contents access to `ashar-travel` and `ashar-things-done`.
+
 ## Deploy (Vercel, free Hobby plan)
 
 1. Import this repo at vercel.com/new. There is no build step: Vercel detects the ASGI `app` in `server.py` and installs `requirements.txt`.
